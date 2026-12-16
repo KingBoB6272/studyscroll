@@ -1,5 +1,6 @@
 // Spaced repetition (Leitner boxes) plus the rules that keep the feed varied.
 // Pure functions: no DOM, no storage, and the clock and dice are passed in.
+import { addDays } from './streak.js';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -35,7 +36,9 @@ export function recordView(stat, { isFact, now }) {
   if (isFact) promote(stat, now); // facts have no right or wrong: seeing one is enough
 }
 
-export function recordAnswer(stat, { correct, now, slot }) {
+// Returns {locked: true} when this answer finishes off a card you once missed on a test.
+export function recordAnswer(stat, { correct, now, slot, today }) {
+  const locked = stepFocus(stat, correct, today);
   if (correct) {
     stat.right++;
     promote(stat, now);
@@ -45,6 +48,44 @@ export function recordAnswer(stat, { correct, now, slot }) {
     stat.due = now;
     stat.back = slot;
   }
+  return { locked };
+}
+
+// ---------- cards missed on a practice test ----------
+// stat.focus = {left, next}: the card comes up daily from `next` until you have got
+// it right on `left` more days. Only the first answer each day counts, so a lucky
+// second try a minute later does not.
+export const FOCUS_DAYS = 3;
+const FOCUS_SHARE = 0.5; // at most about half the feed, so the rest stays fresh
+
+const focusDue = (stat, today) => !!stat.focus && stat.focus.next <= today;
+
+function stepFocus(stat, correct, today) {
+  if (!focusDue(stat, today)) return false;
+  stat.focus.next = addDays(today, 1);
+  if (correct && --stat.focus.left <= 0) {
+    delete stat.focus;
+    return true;
+  }
+  return false;
+}
+
+export function recordTestAnswer(stat, { correct, now, today }) {
+  stat.seen++;
+  stat.last = now;
+  stat.back = null;
+  if (correct) {
+    stat.right++;
+    stepFocus(stat, true, today);
+    delete stat.missedTest;
+    promote(stat, now);
+    return;
+  }
+  stat.wrong++;
+  stat.box = 1;
+  stat.due = new Date(now).setHours(24, 0, 0, 0); // local midnight tonight
+  stat.missedTest = today;
+  stat.focus = { left: FOCUS_DAYS, next: addDays(today, 1) };
 }
 
 // Reserve the feed position, 5-10 cards ahead, where a missed card returns.
@@ -68,7 +109,7 @@ export function reservedSlots(pool, stats) {
 }
 
 // Choose the card for feed position `pos`. `recent` lists cards already placed, newest last.
-export function pickNext({ pool, stats, pos, recent, now = Date.now(), rng = Math.random }) {
+export function pickNext({ pool, stats, pos, recent, today = '', now = Date.now(), rng = Math.random }) {
   if (!pool.length) return null;
   const blank = newStat();
   const stat = (c) => stats[c.id] ?? blank;
@@ -102,8 +143,15 @@ export function pickNext({ pool, stats, pos, recent, now = Date.now(), rng = Mat
   ];
   const options = rules.map((rule) => pool.filter(rule)).find((list) => list.length);
 
+  const lastFew = recent.slice(-5);
+  const variety = (c) => 0.5 ** lastFew.filter((r) => r.type === c.type).length * (last?.subtopic === c.subtopic ? 0.5 : 1);
+
+  const focus = options.filter((c) => focusDue(stat(c), today));
+  const others = options.filter((c) => !focus.includes(c));
+  if (focus.length && (!others.length || rng() < FOCUS_SHARE)) return { card: weighted(focus, variety, rng), repeat: false, focus: true };
+
   const groups = { fresh: [], due: [], early: [] };
-  for (const c of options) {
+  for (const c of others) {
     const s = stat(c);
     groups[s.box === 0 ? 'fresh' : now >= s.due ? 'due' : 'early'].push(c);
   }
@@ -112,16 +160,13 @@ export function pickNext({ pool, stats, pos, recent, now = Date.now(), rng = Mat
   const group = groups.due.length && (!groups.fresh.length || rng() < reviewShare) ? groups.due
     : groups.fresh.length ? groups.fresh : groups.early;
 
-  const lastFew = recent.slice(-5);
   const weight = (c) => {
     const s = stat(c);
     let w = 1;
     if (group === groups.fresh && s.seen) w = 0.4;                             // skipped before
     if (group === groups.due) w = 1 + Math.min(3, (now - s.due) / (WAIT[s.box] || DAY)); // most overdue first
     if (group === groups.early) w = Math.max(0.02, 1 - (s.due - now) / WAIT[s.box]) / s.box; // well-known cards least
-    w *= 0.5 ** lastFew.filter((r) => r.type === c.type).length;
-    if (last?.subtopic === c.subtopic) w *= 0.5;
-    return w;
+    return w * variety(c);
   };
   return { card: weighted(group, weight, rng), repeat: false };
 }

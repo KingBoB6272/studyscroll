@@ -61,6 +61,34 @@ On iPhone, install it before you start studying. The home screen app keeps its o
 
 **Streak.** Days follow your phone's own clock and time zone. Every 7 days of streak earns a freeze, and each fully missed day uses one automatically. If you miss more days than you have freezes, the streak ends and you keep the freezes.
 
+**Practice test.** One unlocks every 10 days of streak (10, 20, 30 and so on) and waits until you take it. It asks up to 25 questions you have already answered, spread across your topics, favoring ones you haven't seen for at least a day. Flashcards and quick facts aren't included, because the app can't mark those. You see the answers at the end, and you can leave and pick it up later. Questions count toward your daily goal.
+
+**After the test.** Each question you missed starts coming back the next day, tagged "From your test". Once you get it right on 3 different days, it's locked in. These take up about half of your feed at most, so a rough test never crowds out everything else.
+
+## The game part
+
+| What | How it works |
+| --- | --- |
+| XP | 10 for a right answer, up to 10 more for a run of right answers, 10 more for beating a card you missed. A miss still earns 2. You never lose XP. |
+| Golden cards | About 1 question in 10. Get it right for 2, 3 or 5 times the XP. |
+| Lucky drops | Now and then a right answer pays an extra 25 to 50. |
+| Chests | One for your daily goal, one for finishing all three quests, one for each new level. |
+| Cyberdex | 30 things to collect from chests. Each one is a security term with a one-line explanation. |
+| Quests | Three a day, picked from what your topics can offer. |
+| Card colors | New sets at levels 3, 5, 8, 12, 16 and 20. |
+
+Sounds can be turned off in Settings. If your phone is set to reduce motion, the confetti and shaking stay off.
+
+### Why it's built this way
+
+- **Uncertain rewards.** Dopamine neurons respond most strongly, over time, when a reward is a coin flip ([Fiorillo, Tobler and Schultz, 2003](https://pubmed.ncbi.nlm.nih.gov/12649484/)), and estimates of that reward response predicted what people remembered from a learning game ([Howard-Jones and colleagues, 2011](https://www.bndu.ox.ac.uk/papers/toward-science-learning-games)). That's why golden cards show up before you answer but hide what they pay.
+- **Curiosity.** People remembered more when they were curious about the answer ([Gruber and colleagues, 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4252494)). Closed chests and an unfinished collection lean on that.
+- **Testing.** A week later, people who had practiced recalling a passage remembered 61% of it, against 40% for people who had only reread it ([Roediger and Karpicke, 2006](https://source.washu.edu/2006/03/repeated-testtaking-better-for-retention-than-repeated-studying-research-shows/)). The practice test is study, not just a score.
+- **Visible progress.** People try harder as they get close to a goal ([Kivetz and colleagues, 2006](https://business.columbia.edu/faculty/research/goal-gradient-hypothesis-resurrected-purchase-acceleration-illusionary-goal)), so there's always a bar that is nearly full.
+- **No punishment.** Pointing at a broken streak makes people quit ([Silverman and Barasch, 2023](https://udspace.udel.edu/items/42ce576b-8e1f-429a-8541-e29e48dbcfbb)). A lost streak gets one friendly message, and your level and collection stay.
+
+Games help learning by a modest amount on average ([Sailer and Homner, 2020](https://link.springer.com/article/10.1007/s10648-019-09498-w)). The quizzing and the spacing do most of the work. The rest is there so you come back tomorrow.
+
 ## Add your own cards
 
 **In the app:** go to **Topics → Add your own cards** and paste in one of these. Imported cards get their own on/off switch.
@@ -103,7 +131,7 @@ The types are `mcq`, `flashcard`, `fact`, `scenario`, `acronym` and `port`. Past
 node --test
 ```
 
-This checks the cards for mistakes, such as a duplicate id or a correct answer that isn't in the list, and tests the scheduler and streak rules.
+This checks the cards for mistakes, such as a duplicate id or a correct answer that isn't in the list, and tests the scheduler, streak, game and practice test rules.
 
 ## Files
 
@@ -113,13 +141,16 @@ This checks the cards for mistakes, such as a duplicate id or a correct answer t
 | `js/feed.js` | The swipe feed and card types |
 | `js/scheduler.js` | Spaced repetition and card mixing |
 | `js/streak.js` | Streak, freeze and date rules |
+| `js/game.js`, `js/pals.js` | XP, levels, chests, quests and the collection |
+| `js/exam.js` | Builds and marks the practice test |
+| `js/celebrate.js`, `js/sound.js`, `js/chest.js` | Confetti, sounds and chests |
 | `js/import.js` | Reads pasted JSON and CSV |
-| `js/views/` | Topics, Stats and Settings screens |
+| `js/views/` | Rewards, Practice test, Topics, Stats and Settings screens |
 | `js/store.js` | Saves to localStorage |
 | `sw.js`, `manifest.json` | Offline use and installing |
 | `tests/` | Automated checks |
 | `scripts/deploy-pages.ps1` | Publishes to GitHub Pages |
 
-If you add a new `.js` or `.css` file, list it in `sw.js` too, or it won't be available offline.
+If you add a new `.js` or `.css` file, list it in `sw.js` too, or it won't be available offline. The tests check this. Raise the version number at the top of `sw.js` each time you publish.
 
 StudyScroll is an independent study aid. It isn't affiliated with or endorsed by CompTIA.

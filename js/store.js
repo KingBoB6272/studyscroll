@@ -7,7 +7,9 @@ export const defaultSettings = () => ({
   goal: 20,          // cards to answer per day
   acronyms: 'pick',  // pick | type | mix
   vibrate: true,
+  sound: true,
   theme: 'dark',     // dark | light
+  skin: 'prism',     // card colours, see SKINS in game.js
   off: [],           // subtopic ids switched off (new topics therefore start on)
 });
 
@@ -19,6 +21,13 @@ export const defaultProgress = () => ({
   met: [],           // recent days the goal was reached
   totals: { answered: 0, correct: 0 },
   streak: { current: 0, longest: 0, last: null, freezes: 0, frozen: [] },
+  xp: null,          // null until the first run of a version that has XP
+  combo: 0,          // right answers in a row
+  bestCombo: 0,
+  chests: 0,         // earned but not opened
+  pals: {},          // collection: pal id -> stars
+  quests: { day: null, list: [] },
+  tests: { ready: false, current: null, history: [] }, // history newest first
 });
 
 function read(key) {
@@ -39,6 +48,7 @@ function merge(saved) {
     ...base, ...saved,
     totals: { ...base.totals, ...saved.totals },
     streak: { ...base.streak, ...saved.streak },
+    tests: { ...base.tests, ...saved.tests },
   };
 }
 

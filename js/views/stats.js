@@ -1,5 +1,6 @@
 import { el } from '../dom.js';
 import { allCards, allTopics } from '../deck.js';
+import { levelFor } from '../game.js';
 import { addDays, localDay } from '../streak.js';
 import { progress } from '../store.js';
 
@@ -37,6 +38,8 @@ export function renderStats(root) {
     el('div', { class: 'tiles' },
       tile('Current streak', days(streak.current)),
       tile('Longest streak', days(streak.longest)),
+      tile('Level', String(levelFor(progress.xp).level)),
+      tile('Best run', `${progress.bestCombo} right`),
       tile('Cards answered', totals.answered.toLocaleString()),
       tile('Accuracy', totals.answered ? `${Math.round((totals.correct / totals.answered) * 100)}%` : '–')),
 
@@ -65,11 +68,11 @@ export function renderStats(root) {
 const tile = (label, value) => el('div', { class: 'tile' }, el('span', { class: 'tile-label' }, label), el('span', { class: 'tile-value' }, value));
 
 function meter(r, showTopic) {
-  return el('div', { class: 'meter-row' },
+  return el('div', { class: `meter-row${r.answered ? '' : ' unstarted'}` },
     el('div', { class: 'meter-text' },
       el('span', { class: 'meter-name' }, showTopic && r.topicId !== 'custom' ? `${r.name} · ${r.topicName.replace('CompTIA ', '')}` : r.name),
       el('b', {}, r.answered ? `${r.accuracy}%` : 'Not started')),
-    el('div', { class: 'meter', 'aria-hidden': 'true' }, r.answered > 0 && el('span', { style: `width:${Math.max(2, r.accuracy)}%` })),
+    el('div', { class: 'bar', 'aria-hidden': 'true' }, r.answered > 0 && el('span', { style: `transform:scaleX(${Math.max(2, r.accuracy) / 100})` })),
     r.answered > 0 && el('small', {}, `${r.answered} answered`));
 }
 

@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { GOLDEN_RATE } from './game.js';
 import { isMatch } from './match.js';
 import { shuffle } from './scheduler.js';
 
@@ -17,8 +18,9 @@ const NEAR = 2;  // cards either side of you that stay rendered
 // Infinite feed. Every card is a full-height <section>; sections far from the
 // current one are emptied, so memory stays flat however long you scroll.
 export class Feed {
-  // hooks: next(pos) -> {card, repeat} | null, onView(item), onAnswer(item, correct),
-  //        placeName(card), acronymMode()
+  // hooks: next(pos) -> {card, repeat, focus} | null, onView(item), placeName(card), acronymMode(),
+  //        onAnswer(item, correct) -> {xp, praise, ...} shown on the card, onFeedback(item, node),
+  //        onFlip(), special(item) -> content for a reward card
   constructor(root, hooks) {
     this.root = root;
     this.hooks = hooks;
@@ -50,7 +52,8 @@ export class Feed {
       if (!pick) return;
       const { card } = pick;
       const item = {
-        pos, card, repeat: pick.repeat,
+        pos, card, repeat: pick.repeat, focus: pick.focus,
+        golden: card.type !== 'fact' && !pick.repeat && !pick.focus && Math.random() < GOLDEN_RATE,
         order: shuffle(card.answers),
         done: false, choice: null, correct: null, flipped: false, viewed: false,
         typing: card.type === 'acronym' && (card.answers.length < 2 || this.hooks.acronymMode() === 'type'
@@ -64,13 +67,28 @@ export class Feed {
     }
   }
 
+  // Slip a reward card in right after the current one. It shares that card's
+  // position number, so missed cards still come back exactly when planned.
+  insertNext(kind) {
+    if (!this.items.length) return;
+    let at = this.index + 1;
+    while (this.items[at]?.kind) at++;
+    const before = this.items[at - 1];
+    const item = { kind, pos: before.pos, viewed: false, el: el('section', { class: 'card', 'data-type': kind }) };
+    this.items.splice(at, 0, item);
+    before.el.after(item.el);
+    this.items.forEach((it, n) => { it.el.dataset.i = n; });
+    this.observer.observe(item.el);
+    this.render(item);
+  }
+
   arrive(i) {
     if (!this.items[i]) return;
     this.index = i;
     const item = this.items[i];
     if (!item.viewed) {
       item.viewed = true;
-      this.hooks.onView(item);
+      if (item.card) this.hooks.onView(item);
     }
     this.fill();
     this.items.forEach((it, n) => {
@@ -90,7 +108,11 @@ export class Feed {
   // Called when the Feed tab is shown again: layout may have changed while hidden.
   show() {
     this.current?.el.scrollIntoView();
-    for (const it of this.items) if (it.el.firstChild) this.fit(it);
+    for (const it of this.items) {
+      if (!it.el.firstChild) continue;
+      if (it.kind) this.render(it); // a chest may have been opened on the Rewards tab
+      else this.fit(it);
+    }
   }
 
   // ---------- answering ----------
@@ -101,15 +123,17 @@ export class Feed {
   finish(item, choice, correct) {
     if (item.done) return;
     Object.assign(item, { done: true, choice, correct });
+    item.reward = this.hooks.onAnswer(item, correct);
     this.render(item);
     item.el.classList.add(correct ? 'flash-right' : 'flash-wrong');
     setTimeout(() => item.el.classList.remove('flash-right', 'flash-wrong'), 600);
     item.el.querySelector('.result, .graded')?.focus({ preventScroll: true });
-    this.hooks.onAnswer(item, correct);
+    this.hooks.onFeedback(item, item.el.querySelector('.option.right, .graded, .result'));
   }
 
   flip(item) {
     item.flipped = !item.flipped;
+    this.hooks.onFlip();
     const flip = item.el.querySelector('.flip');
     flip.classList.toggle('is-flipped', item.flipped);
     flip.querySelector('.front').setAttribute('aria-hidden', item.flipped);
@@ -120,7 +144,7 @@ export class Feed {
   // Keyboard: 1-6 picks an option, space flips.
   key(k) {
     const item = this.current;
-    if (!item) return;
+    if (!item?.card) return;
     if (item.card.type === 'flashcard' && k === ' ') this.flip(item);
     else if (/^[1-6]$/.test(k)) item.el.querySelectorAll('.option')[k - 1]?.click();
   }
@@ -128,6 +152,11 @@ export class Feed {
   // ---------- rendering (always from item state) ----------
   render(item) {
     const { card } = item;
+    if (item.kind) {
+      item.el.replaceChildren(el('div', { class: 'card-inner special' }, this.hooks.special(item)));
+      return this.fit(item);
+    }
+    item.el.classList.toggle('golden', item.golden);
     const body = card.type === 'flashcard' ? this.flashcard(item)
       : card.type === 'fact' ? this.fact(item)
       : card.type === 'acronym' && item.typing ? this.typedAcronym(item)
@@ -136,7 +165,9 @@ export class Feed {
       el('div', { class: 'card-meta' },
         el('span', { class: 'chip' }, TYPE_LABEL[card.type]),
         el('span', { class: 'where' }, this.hooks.placeName(card)),
-        item.repeat && el('span', { class: 'again-tag' }, '↻ Again')),
+        item.golden ? el('span', { class: 'tag gold' }, '✨ Up to 5× XP')
+          : item.focus ? el('span', { class: 'tag' }, '🎯 From your test')
+          : item.repeat && el('span', { class: 'tag' }, '↻ Again')),
       body));
     this.fit(item);
   }
@@ -194,11 +225,17 @@ export class Feed {
     const { card } = item;
     if (!item.done) return el('div', { class: 'result' }, before, !before && el('p', { class: 'hint' }, 'Swipe up to skip'));
     return el('div', { class: 'result', role: 'status', tabindex: '-1' },
-      el('p', { class: `verdict ${item.correct ? 'right' : 'wrong'}` }, item.correct ? 'Correct' : 'Not quite'),
+      this.verdict(item),
       item.typing && !item.correct && el('p', { class: 'explain' }, `You typed “${item.choice}”.`),
       item.typing && el('p', { class: 'explain' }, el('b', {}, card.correct)),
       card.explanation && el('p', { class: 'explain' }, card.explanation),
       el('p', { class: 'hint' }, 'Swipe up for the next one'));
+  }
+
+  verdict({ correct, reward }) {
+    return el('p', { class: `verdict ${correct ? 'right' : 'wrong'}` },
+      el('span', {}, reward.praise),
+      el('span', { class: 'xp' }, `+${reward.xp} XP`, reward.mult > 1 && ` ✨×${reward.mult}`, reward.lucky > 0 && ' 🍀'));
   }
 
   flashcard(item) {
@@ -214,7 +251,7 @@ export class Feed {
             card.explanation && el('span', { class: 'explain' }, card.explanation)))),
       item.done
         ? el('div', { class: 'graded', role: 'status', tabindex: '-1' },
-            el('p', { class: `verdict ${item.correct ? 'right' : 'wrong'}` }, item.correct ? 'Got it' : 'Coming back soon'),
+            this.verdict(item),
             el('p', { class: 'hint' }, 'Swipe up for the next one'))
         : el('div', { class: `grade${item.flipped ? '' : ' waiting'}` },
             el('button', { type: 'button', class: 'btn again', onclick: () => this.finish(item, 'again', false) }, 'Again'),

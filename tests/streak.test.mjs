@@ -27,10 +27,10 @@ test('a missed day with no freeze ends the streak but keeps the record', () => {
 test('day 7 earns a freeze, which covers exactly one missed day', () => {
   const s = run(fresh(), '2026-05-01', 6);
   assert.equal(s.freezes, 0);
-  assert.deepEqual(reachGoal(s, '2026-05-07'), { current: 7, earnedFreeze: true });
+  assert.deepEqual(reachGoal(s, '2026-05-07'), { current: 7, earnedFreeze: true, earnedTest: false });
   assert.deepEqual(settle(s, '2026-05-09'), { frozen: 1 }); // missed the 8th
   assert.deepEqual([s.current, s.freezes, s.frozen], [7, 0, ['2026-05-08']]);
-  assert.deepEqual(reachGoal(s, '2026-05-09'), { current: 8, earnedFreeze: false });
+  assert.deepEqual(reachGoal(s, '2026-05-09'), { current: 8, earnedFreeze: false, earnedTest: false });
   assert.deepEqual(settle(s, '2026-05-11'), { lost: 8 }); // no freeze left
 });
 

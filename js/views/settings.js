@@ -31,14 +31,12 @@ export function renderSettings(root, hooks) {
     el('section', { class: 'panel' },
       choice('Acronym cards', 'How you answer them', 'acronyms', [['pick', 'Pick'], ['type', 'Type'], ['mix', 'Mix']], set),
       choice('Appearance', null, 'theme', [['dark', 'Dark'], ['light', 'Light']], (k, v) => set(k, v, hooks.onThemeChange)),
-      'vibrate' in navigator && el('button', {
-        type: 'button', class: 'row switch-row divided', role: 'switch', 'data-key': 'vibrate',
-        'aria-checked': String(settings.vibrate), onclick: () => set('vibrate', !settings.vibrate),
-      }, el('span', { class: 'row-text' }, 'Vibrate on answers'), el('span', { class: 'switch', 'aria-hidden': 'true' }))),
+      toggle('Sound effects', 'sound', set),
+      'vibrate' in navigator && toggle('Vibrate on answers', 'vibrate', set)),
 
     el('section', { class: 'panel' },
       el('div', { class: 'pad top' },
-        el('p', { class: 'note' }, 'Resetting clears your streak, stats and review schedule. Your topics and imported cards stay.'),
+        el('p', { class: 'note' }, 'Resetting clears your streak, stats, level, collection, test results and review schedule. Your topics and imported cards stay.'),
         confirmButton('Reset progress', 'Tap again to erase', 'btn danger', () => {
           resetProgress();
           hooks.onReset();
@@ -49,6 +47,11 @@ export function renderSettings(root, hooks) {
     el('p', { class: 'lead' }, `${allCards().length} cards, written for Security+ ${examCode()}. Everything is stored on this device only.`),
   );
 }
+
+const toggle = (label, key, set) => el('button', {
+  type: 'button', class: 'row switch-row divided', role: 'switch', 'data-key': key,
+  'aria-checked': String(settings[key]), onclick: () => set(key, !settings[key]),
+}, el('span', { class: 'row-text' }, label), el('span', { class: 'switch', 'aria-hidden': 'true' }));
 
 function choice(label, help, key, options, set) {
   return el('div', { class: 'row static divided' },

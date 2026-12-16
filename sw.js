@@ -1,11 +1,13 @@
 // Offline support. Everything is served from the cache at once, then refreshed in
 // the background, so a new version you publish shows up the next time you open the app.
 // Add any new file the app needs to this list.
-const CACHE = 'studyscroll-v1';
+// Change the number whenever you publish, so phones switch to the new version all at once.
+const CACHE = 'studyscroll-v2';
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css', 'data/cards.json',
-  'js/app.js', 'js/celebrate.js', 'js/deck.js', 'js/dom.js', 'js/feed.js', 'js/import.js', 'js/match.js',
-  'js/scheduler.js', 'js/store.js', 'js/streak.js', 'js/views/settings.js', 'js/views/stats.js', 'js/views/topics.js',
+  'js/app.js', 'js/celebrate.js', 'js/chest.js', 'js/deck.js', 'js/dom.js', 'js/exam.js', 'js/feed.js', 'js/game.js', 'js/import.js', 'js/match.js', 'js/pals.js',
+  'js/scheduler.js', 'js/sound.js', 'js/store.js', 'js/streak.js',
+  'js/views/rewards.js', 'js/views/settings.js', 'js/views/stats.js', 'js/views/test.js', 'js/views/topics.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 const DEV = ['localhost', '127.0.0.1'].includes(self.location.hostname);

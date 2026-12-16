@@ -33,7 +33,8 @@ export function settle(streak, today) {
 }
 
 // Call when today's count reaches the goal. Counts each day once.
-// Returns null if today already counted, else {current, earnedFreeze}.
+// Returns null if today already counted, else {current, earnedFreeze, earnedTest}.
+export const TEST_EVERY = 10;
 export function reachGoal(streak, today) {
   settle(streak, today);
   if (streak.last && daysBetween(streak.last, today) <= 0 && streak.current) return null;
@@ -42,7 +43,9 @@ export function reachGoal(streak, today) {
   streak.longest = Math.max(streak.longest, streak.current);
   const earnedFreeze = streak.current % 7 === 0;
   if (earnedFreeze) streak.freezes += 1;
-  return { current: streak.current, earnedFreeze };
+  return { current: streak.current, earnedFreeze, earnedTest: streak.current % TEST_EVERY === 0 };
 }
+
+export const daysToTest = (streak) => TEST_EVERY - (streak.current % TEST_EVERY);
 
 export const goalMetToday = (streak, today) => streak.current > 0 && streak.last != null && daysBetween(streak.last, today) <= 0;
