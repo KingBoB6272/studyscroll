@@ -2,7 +2,7 @@
 
 A study app you scroll like TikTok. One card per screen, swipe up for the next. It works offline, needs no account, and keeps everything on your phone.
 
-It comes with 481 cards: CompTIA Security+ (written for **SY0-801**, the current exam), networking fundamentals and network security.
+It comes with 525 cards: CompTIA Security+ (written for **SY0-801**, the current exam), networking fundamentals and network security.
 
 > **Taking SY0-701 instead?** It stays available in English until June 11, 2027. Most of this material applies to both exams, but the cards follow the 801 objectives, so check the 701 objectives for topics that 801 dropped.
 
