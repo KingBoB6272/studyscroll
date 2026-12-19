@@ -65,6 +65,8 @@ On iPhone, install it before you start studying. The home screen app keeps its o
 
 **After the test.** Each question you missed starts coming back the next day, tagged "From your test". Once you get it right on 3 different days, it's locked in. These take up about half of your feed at most, so a rough test never crowds out everything else.
 
+**Mock exam.** In Rewards, any day. 90 multiple-choice questions in 90 minutes, split between the five Security+ domains by their SY0-801 weights, whether or not you've studied them. Topics you have switched off are still included. The clock runs only while a question or the review screen is showing. Leaving the page, locking the phone or switching apps pauses it, and a paused exam waits for as long as you like. You can start one a day. Each answer counts toward your goal on the day you give it, and misses come back in the feed like the ones from a practice test. The score is an estimate on CompTIA's 100 to 900 scale, where 750 passes, because CompTIA doesn't publish its scoring. It has none of the real exam's performance-based questions, and with about 170 questions to draw on, some repeat from one exam to the next. It picks the ones you were asked longest ago first.
+
 ## The game part
 
 | What | How it works |
@@ -142,10 +144,10 @@ This checks the cards for mistakes, such as a duplicate id or a correct answer t
 | `js/scheduler.js` | Spaced repetition and card mixing |
 | `js/streak.js` | Streak, freeze and date rules |
 | `js/game.js`, `js/pals.js` | XP, levels, chests, quests and the collection |
-| `js/exam.js` | Builds and marks the practice test |
+| `js/exam.js` | Builds and marks the practice test and mock exam |
 | `js/celebrate.js`, `js/sound.js`, `js/chest.js` | Confetti, sounds and chests |
 | `js/import.js` | Reads pasted JSON and CSV |
-| `js/views/` | Rewards, Practice test, Topics, Stats and Settings screens |
+| `js/views/` | Rewards, Practice test, Mock exam, Topics, Stats and Settings screens |
 | `js/store.js` | Saves to localStorage |
 | `sw.js`, `manifest.json` | Offline use and installing |
 | `tests/` | Automated checks |

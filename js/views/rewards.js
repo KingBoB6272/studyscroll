@@ -1,11 +1,12 @@
 import { chestBox, stars } from '../chest.js';
 import { allCards } from '../deck.js';
 import { el } from '../dom.js';
+import { clockText, MOCK_MINUTES, MOCK_MS, MOCK_PASS, MOCK_SIZE, scaledScore } from '../exam.js';
 import { FOCUS_DAYS } from '../scheduler.js';
 import { levelFor, questText, QUEST_XP, rankFor, SKINS } from '../game.js';
 import { PALS } from '../pals.js';
 import { progress, saveSettings, settings } from '../store.js';
-import { daysToTest, TEST_EVERY } from '../streak.js';
+import { daysToTest, localDay, TEST_EVERY } from '../streak.js';
 
 let picked = null; // the collection entry being looked at
 
@@ -23,6 +24,7 @@ export function renderRewards(root, hooks) {
           bar(into / need),
           el('p', {}, `${need - into} XP to level ${level + 1}`))),
       chests(hooks, draw),
+      mockPanel(),
       testPanel(),
       quests(),
       collection(draw),
@@ -52,6 +54,28 @@ function chests(hooks, draw) {
     },
   }));
   return el('section', { class: 'panel' }, title, body);
+}
+
+function mockPanel() {
+  const { current, day, history } = progress.mock;
+  const doneToday = !current && day === localDay();
+  return el('section', { class: `panel${current ? ' ready' : ''}` },
+    head('Mock exam', history.length > 0 && `Pass: ${MOCK_PASS}`),
+    el('div', { class: 'pad' },
+      current
+        ? [el('p', {}, `Paused with ${clockText(MOCK_MS - current.used)} left. You’ve answered ${current.questions.filter((q) => q.pick !== null).length} of ${current.questions.length}.`),
+          el('a', { class: 'btn', href: '#mock' }, 'Carry on')]
+        : doneToday
+          ? [el('p', { class: 'note' }, 'Done for today. You can start a new one tomorrow.'),
+            history.length > 0 && el('a', { class: 'btn quiet', href: '#mock' }, 'See your result')]
+          : [el('p', {}, `${MOCK_SIZE} questions in ${MOCK_MINUTES} minutes, like the real thing. Pause any time and the clock stops. One a day.`),
+            el('a', { class: 'btn', href: '#mock' }, 'Take a mock exam')],
+      history.length > 0 && el('div', { class: 'scores' }, history.slice(0, 6).map((h) => {
+        const score = scaledScore(h);
+        return el('div', { class: 'meter-row' },
+          el('div', { class: 'meter-text' }, el('span', {}, shortDate(h.day)), el('b', {}, `${score >= MOCK_PASS ? '✓ ' : ''}${score}`)),
+          bar((score - 100) / 800));
+      }))));
 }
 
 function testPanel() {

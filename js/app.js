@@ -9,6 +9,7 @@ import { newStat, pickNext, recordAnswer, recordTestAnswer, recordView, reserved
 import { sound } from './sound.js';
 import { custom, progress, saveProgress, settings } from './store.js';
 import { goalMetToday, localDay, reachGoal, settle } from './streak.js';
+import { pauseMock, renderMock } from './views/mock.js';
 import { renderRewards } from './views/rewards.js';
 import { renderSettings } from './views/settings.js';
 import { renderStats } from './views/stats.js';
@@ -84,7 +85,8 @@ function award(xp, delay = 0) {
   }), delay);
 }
 
-function checkGoal(delay = 450) { // by default, let the answer feedback land first
+// By default the celebration lets the answer feedback land first. `quiet` keeps it to one line.
+function checkGoal(delay = 450, quiet = false) {
   const today = localDay();
   if ((progress.days[today] ?? 0) < settings.goal) return;
   const reached = reachGoal(progress.streak, today);
@@ -95,6 +97,7 @@ function checkGoal(delay = 450) { // by default, let the answer feedback land fi
     progress.tests.ready = true;
     feed.insertNext('test');
   }
+  if (quiet) return toast(`🔥 ${reached.current}-day streak. Today’s goal is done, and you earned a chest 🎁`, 4000);
   setTimeout(() => celebrate({
     icon: '🔥', title: `${reached.current}-day streak`, play: sound.level,
     lines: ['Today’s goal is done. Anything more is a bonus.', 'You earned a chest 🎁',
@@ -229,10 +232,42 @@ function finishTest(cardById) {
   return result;
 }
 
+// ---------- mock exam ----------
+// Each question counts toward the day you answered it, since one exam can span several days.
+function countMockAnswer() {
+  syncDay();
+  const today = localDay();
+  progress.days[today] = (progress.days[today] ?? 0) + 1;
+  checkGoal(0, true); // no big celebration while the clock is running
+  drawHeader();
+}
+
+function finishMock(cardById) {
+  const { mock } = progress;
+  const { questions, used } = mock.current;
+  const today = localDay();
+  syncDay();
+  const answered = questions.filter((q) => q.pick !== null);
+  const result = { day: today, used, answered: answered.length, ...gradeTest(mock.current, cardById) };
+  // Blanks say nothing about what you know, so they don't change a card's schedule.
+  for (const { id, pick } of answered) recordTestAnswer(statOf(cardById.get(id)), { correct: pick === cardById.get(id).correct, now: Date.now(), today });
+  progress.totals.answered += answered.length;
+  progress.totals.correct += result.right;
+  result.xp = result.right * 10 + (answered.length === questions.length ? 100 : 0);
+  // Only the newest result keeps its list of misses, so saves stay small.
+  mock.history = [result, ...mock.history.map((h) => ({ ...h, missed: [] }))].slice(0, 30);
+  mock.current = null;
+  award(result.xp, 5500);
+  saveProgress();
+  setTimeout(drawHeader, 2400);
+  return result;
+}
+
 // ---------- tabs ----------
 const pages = {
   rewards: (root) => renderRewards(root, { take: takeChest, onReveal: drawHeader, onSkin: applyTheme }),
   test: (root) => renderTest(root, { finish: finishTest }),
+  mock: (root) => renderMock(root, { answered: countMockAnswer, finish: finishMock }),
   topics: renderTopics,
   stats: renderStats,
   settings: (root) => renderSettings(root, {
@@ -252,10 +287,11 @@ function applyTheme() {
 }
 
 function route() {
+  pauseMock(); // the exam clock never runs anywhere else
   // Settings lives at #options because claude.ai, which hosts a copy, reserves #settings.
-  const page = { '#rewards': 'rewards', '#test': 'test', '#topics': 'topics', '#stats': 'stats', '#options': 'settings' }[location.hash] ?? 'feed';
+  const page = { '#rewards': 'rewards', '#test': 'test', '#mock': 'mock', '#topics': 'topics', '#stats': 'stats', '#options': 'settings' }[location.hash] ?? 'feed';
   for (const name of ['feed', ...Object.keys(pages)]) view(name).hidden = name !== page;
-  const tab = page === 'test' ? 'rewards' : page;
+  const tab = page === 'test' || page === 'mock' ? 'rewards' : page;
   for (const a of document.querySelectorAll('.tabs a')) {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

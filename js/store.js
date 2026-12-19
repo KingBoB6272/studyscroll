@@ -28,6 +28,8 @@ export const defaultProgress = () => ({
   pals: {},          // collection: pal id -> stars
   quests: { day: null, list: [] },
   tests: { ready: false, current: null, history: [] }, // history newest first
+  // day: when the last mock exam was started. asked: card id -> number of the last mock it was in.
+  mock: { day: null, count: 0, asked: {}, current: null, history: [] },
 });
 
 function read(key) {
@@ -49,6 +51,7 @@ function merge(saved) {
     totals: { ...base.totals, ...saved.totals },
     streak: { ...base.streak, ...saved.streak },
     tests: { ...base.tests, ...saved.tests },
+    mock: { ...base.mock, ...saved.mock },
   };
 }
 

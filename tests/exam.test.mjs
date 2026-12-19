@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildTest, gradeTest, learnedCards, TEST_SIZE } from '../js/exam.js';
+import { buildMock, buildTest, clockText, gradeTest, learnedCards, quotas, scaledScore, TEST_SIZE } from '../js/exam.js';
 import { FOCUS_DAYS, newStat, pickNext, recordAnswer, recordTestAnswer, recordView } from '../js/scheduler.js';
 import { addDays, daysToTest, localDay, reachGoal } from '../js/streak.js';
 
-const { cards } = JSON.parse(readFileSync(new URL('../data/cards.json', import.meta.url)));
+const { cards, topics } = JSON.parse(readFileSync(new URL('../data/cards.json', import.meta.url)));
 const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const HOUR = 3_600_000;
 const noon = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
@@ -71,6 +71,40 @@ test('marking: "I don’t know" and wrong answers are both misses', () => {
   assert.equal(r.total, 3);
   assert.deepEqual(r.missed.map((m) => m.id), [list[1].id, list[2].id]);
   assert.equal(Object.values(r.topics).reduce((n, t) => n + t.total, 0), 3);
+});
+
+const places = topics.flatMap((t) => t.subtopics);
+
+test('mock exam: 90 different questions, split by the exam weights', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const { questions } = buildMock({ cards, topics: places, rng: seeded(seed) });
+    assert.equal(new Set(questions.map((q) => q.id)).size, 90);
+    const count = {};
+    for (const q of questions) {
+      const c = byId.get(q.id);
+      count[c.subtopic] = (count[c.subtopic] ?? 0) + 1;
+      assert.ok(['mcq', 'scenario', 'port'].includes(c.type));
+      assert.deepEqual([...q.order].sort(), [...c.answers].sort());
+    }
+    assert.deepEqual(count, { sp1: 14, sp2: 22, sp3: 17, sp4: 24, sp5: 13 });
+  }
+  assert.deepEqual(quotas([{ id: 'a', weight: 1 }, { id: 'b', weight: 1 }, { id: 'c', weight: 1 }], 10), { a: 4, b: 3, c: 3 });
+});
+
+test('mock exam: the next one starts with questions the last one left out', () => {
+  const first = buildMock({ cards, topics: places, rng: seeded(3) }).questions.map((q) => q.id);
+  const second = buildMock({ cards, topics: places, asked: Object.fromEntries(first.map((id) => [id, 1])), rng: seeded(4) }).questions.map((q) => q.id);
+  const used = new Set([...first, ...second]);
+  for (const { id } of places.filter((p) => p.weight)) {
+    const all = cards.filter((c) => c.subtopic === id && ['mcq', 'scenario', 'port'].includes(c.type));
+    const quota = first.filter((x) => byId.get(x).subtopic === id).length;
+    assert.equal(all.filter((c) => used.has(c.id)).length, Math.min(all.length, quota * 2), id);
+  }
+});
+
+test('mock exam: score scale and clock', () => {
+  assert.deepEqual([0, 73, 74, 90].map((right) => scaledScore({ right, total: 90 })), [100, 749, 758, 900]);
+  assert.deepEqual([5_400_000, 5_399_001, 61_000, 1, 0, -5].map(clockText), ['90:00', '90:00', '1:01', '0:01', '0:00', '0:00']);
 });
 
 // Simulates the days after a test: 20 answered cards a day through the real picker.

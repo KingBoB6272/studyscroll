@@ -118,41 +118,51 @@ export function renderTest(root, hooks) {
       el('p', {}, `${r.right} of ${r.total} right. +${r.xp} XP`,
         change != null && `. ${change > 0 ? `Up ${change} points on last time` : change < 0 ? `Last time was ${pct - change}%` : 'Same as last time'}`),
       missed.length > 0 && el('p', { class: 'note' }, `The ${missed.length === 1 ? 'one' : missed.length} you missed ${missed.length === 1 ? 'starts' : 'start'} coming back the day after the test. Get each right on ${FOCUS_DAYS} different days and it’s locked in.`),
-      el('section', { class: 'panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'By topic')),
-        el('div', { class: 'pad' }, Object.entries(r.topics)
-          .sort(([, a], [, b]) => a.right / a.total - b.right / b.total)
-          .map(([id, t]) => el('div', { class: 'meter-row' },
-            el('div', { class: 'meter-text' }, el('span', {}, placeName({ topic: id.startsWith('my:') ? 'custom' : '', subtopic: id })), el('b', {}, `${t.right}/${t.total}`)),
-            el('div', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `transform:scaleX(${t.right / t.total})` })))))),
-      missed.length > 0 && el('section', { class: 'panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'What you missed')),
-        missed.map(({ id, pick }) => {
-          const card = cardById.get(id);
-          return el('div', { class: 'missed' },
-            el('b', {}, card.question),
-            el('p', { class: 'was-right' }, `✓ ${card.correct}`),
-            el('p', { class: 'was-wrong' }, pick ? `✕ You said: ${pick}` : 'You said you didn’t know'),
-            card.explanation && el('p', { class: 'note' }, card.explanation));
-        })),
+      topicPanel(r.topics), missedPanel(missed, cardById),
       el('a', { class: 'btn big', href: '#feed' }, 'Back to the feed'));
     show(el('div', { class: 'test-page' }, number, details));
-    if (reveal) countUp(number, pct, details);
+    if (reveal) countUp({ root, number, details, to: pct, unit: '%', good: pct >= 70 });
   }
+}
 
-  function countUp(number, pct, details) {
-    details.hidden = true;
-    const start = performance.now();
-    const length = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2200;
-    let last = -1;
-    const step = (now) => {
-      if (!number.isConnected) return;
-      const p = length ? Math.min(1, (now - start) / length) : 1;
-      const value = Math.round(pct * (1 - (1 - p) ** 3));
-      if (value !== last) { number.textContent = `${value}%`; if (value % 4 === 0) sound.tick(value / 100); last = value; }
-      if (p < 1) return requestAnimationFrame(step);
-      details.hidden = false;
-      number.classList.add('landed');
-      if (!root.hidden && pct >= 70) { burst(centerOf(number), { count: 30, spread: 210 }); sound.level(); }
-    };
-    requestAnimationFrame(step);
-  }
+// ---------- result parts, shared with the mock exam ----------
+export const topicPanel = (topics) => el('section', { class: 'panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'By topic')),
+  el('div', { class: 'pad' }, Object.entries(topics)
+    .sort(([, a], [, b]) => a.right / a.total - b.right / b.total)
+    .map(([id, t]) => el('div', { class: 'meter-row' },
+      el('div', { class: 'meter-text' }, el('span', {}, placeName({ topic: id.startsWith('my:') ? 'custom' : '', subtopic: id })), el('b', {}, `${t.right}/${t.total}`)),
+      el('div', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `transform:scaleX(${t.right / t.total})` }))))));
+
+export function missedPanel(missed, cardById) {
+  const list = missed.filter((m) => cardById.has(m.id));
+  return list.length > 0 && el('section', { class: 'panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'What you missed')),
+    list.map(({ id, pick }) => {
+      const card = cardById.get(id);
+      return el('div', { class: 'missed' },
+        el('b', {}, card.question),
+        el('p', { class: 'was-right' }, `✓ ${card.correct}`),
+        el('p', { class: 'was-wrong' }, pick ? `✕ You said: ${pick}` : pick === null ? 'You left it blank' : 'You said you didn’t know'),
+        card.explanation && el('p', { class: 'note' }, card.explanation));
+    }));
+}
+
+export function countUp({ root, number, details, from = 0, to, unit = '', good }) {
+  details.hidden = true;
+  const start = performance.now();
+  const length = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2200;
+  let last = null, ticked = -1;
+  const step = (now) => {
+    if (!number.isConnected) return;
+    const p = length ? Math.min(1, Math.max(0, now - start) / length) : 1;
+    const eased = 1 - (1 - p) ** 3;
+    const value = Math.round(from + (to - from) * eased);
+    if (value !== last) { number.textContent = `${value}${unit}`; last = value; }
+    const beat = Math.floor(eased * 20);
+    if (beat !== ticked) { sound.tick(eased); ticked = beat; }
+    if (p < 1) return requestAnimationFrame(step);
+    details.hidden = false;
+    number.classList.add('landed');
+    if (!root.hidden && good) { burst(centerOf(number), { count: 30, spread: 210 }); sound.level(); }
+  };
+  requestAnimationFrame(step);
 }
