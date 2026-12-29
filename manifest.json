@@ -1,5 +1,6 @@
 {
-  "id": "./",
+  "id": "/studyscroll/",
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
   "name": "StudyScroll",
   "short_name": "StudyScroll",
   "description": "Swipe through quick study cards instead of social media.",
